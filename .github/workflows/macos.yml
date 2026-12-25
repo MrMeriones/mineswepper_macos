@@ -1,0 +1,48 @@
+name: macOS
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-and-package:
+    runs-on: macos-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Test app
+        run: |
+          xcodebuild test \
+            -project Minesweeper.xcodeproj \
+            -scheme Minesweeper \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Archive app
+        run: |
+          xcodebuild archive \
+            -project Minesweeper.xcodeproj \
+            -scheme Minesweeper \
+            -configuration Release \
+            -archivePath "$RUNNER_TEMP/Minesweeper.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package app bundle
+        run: |
+          APP_PATH="$RUNNER_TEMP/Minesweeper.xcarchive/Products/Applications/Minesweeper.app"
+          codesign --force --sign - "$APP_PATH"
+          mkdir -p "$RUNNER_TEMP/package"
+          ditto "$APP_PATH" "$RUNNER_TEMP/package/Minesweeper.app"
+          cd "$RUNNER_TEMP/package"
+          zip -ry "$GITHUB_WORKSPACE/Minesweeper-macOS.zip" Minesweeper.app
+
+      - name: Upload app bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Minesweeper-macOS
+          path: Minesweeper-macOS.zip
+          retention-days: 14
